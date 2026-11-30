@@ -60,9 +60,14 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          VOD_URL: ${{ inputs.vod_url }}
+          CAM_CORNER: ${{ inputs.cam_corner }}
+          WATERMARK_TEXT: ${{ inputs.watermark_text }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+          PRIVACY_STATUS: ${{ inputs.privacy_status }}
         run: |
-          ARGS=(--url "${{ inputs.vod_url }}" --output exports --rules campaign_rules.example.json --cam-corner "${{ inputs.cam_corner }}" --max-clips "${{ inputs.max_clips }}" --privacy-status "${{ inputs.privacy_status }}")
-          if [ -n "${{ inputs.watermark_text }}" ]; then ARGS+=(--watermark-text "${{ inputs.watermark_text }}"); fi
+          ARGS=(--url "$VOD_URL" --output exports --rules campaign_rules.example.json --cam-corner "$CAM_CORNER" --max-clips "$MAX_CLIPS" --privacy-status "$PRIVACY_STATUS")
+          if [ -n "$WATERMARK_TEXT" ]; then ARGS+=(--watermark-text "$WATERMARK_TEXT"); fi
           if [ -n "$YOUTUBE_COOKIE_FILE" ]; then ARGS+=(--cookies "$YOUTUBE_COOKIE_FILE"); fi
           python -m clipper.cli "${ARGS[@]}"
       - name: Upload rendered exports artifact
