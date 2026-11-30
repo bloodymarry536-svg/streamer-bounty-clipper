@@ -39,13 +39,11 @@ def _word_rows(segments):
     return rows
 
 def score_window(text,spikes):
-    """Combine RMS peak strength with emphatic punctuation and laughter/hype lexicon."""
     lower=text.lower()
     peak=sum(float(s.get("strength",0)) for s in spikes)
     laugh=len(re.findall(r"\b(?:haha+|hehe+|lmao|lol|laugh(?:ing|ed)?|scream(?:ing)?|rofl)\b",lower))
     hype=len(re.findall(r"\b(?:insane|no way|crazy|lets go|let's go|bro|what|unbelievable|clutch|wow)\b",lower))
-    exclaim=min(text.count("!"),5)
-    return peak*1.25+laugh*3.0+hype*1.8+exclaim*1.2
+    return peak*1.25 + laugh*3.0 + hype*1.8 + min(text.count("!"),5)*1.2
 
 def make_windows(segments,spikes,duration_min=20,duration_max=55):
     words=_word_rows(segments); result=[]
@@ -55,11 +53,11 @@ def make_windows(segments,spikes,duration_min=20,duration_max=55):
             duration=last["end"]-first["start"]
             if duration>duration_max: break
             parts.append(last["word"])
-            if duration<duration_min or not re.search(r"[.!?][\"']?$",last["word"]): continue
+            if duration<duration_min or not re.search(r"""[.!?]["']?$""",last["word"]): continue
             text=" ".join(parts)
             nearby=[s for s in spikes if first["start"]<=s["time"]<=last["end"]]
             result.append({"start":first["start"],"end":last["end"],"duration":duration,"text":text,
-                           "score":score_window(text,nearby)})
+                "score":score_window(text,nearby)})
     return result
 
 def rank_candidates(candidates):
@@ -87,7 +85,8 @@ def rank_candidates(candidates):
         return ordered+[c for c in fallback if c not in ordered]
     except Exception: return fallback
 
-def extract(url,output="exports",rules_path="campaign_rules.json",cam_corner="auto",cookies=None):
+def extract(url,output="exports",rules_path="campaign_rules.json",cam_corner="auto",cookies=None,max_clips=6):
+    if not 1 <= int(max_clips) <= 6: raise ValueError("max_clips must be between 1 and 6")
     out=Path(output); work=out/".work"; out.mkdir(parents=True,exist_ok=True)
     audio_path=download_audio(url,work,cookies)
     import soundfile as sf
@@ -97,7 +96,7 @@ def extract(url,output="exports",rules_path="campaign_rules.json",cam_corner="au
     model=WhisperModel(os.getenv("WHISPER_MODEL","base"),device="auto",compute_type="int8")
     segments,_=model.transcribe(str(audio_path),word_timestamps=True,vad_filter=True)
     candidates=filter_candidates(make_windows(list(segments),spikes),load_rules(rules_path))
-    winners=rank_candidates(candidates)[:6]
+    winners=rank_candidates(candidates)[:int(max_clips)]
     for n,item in enumerate(winners,1):
         target=out/f"clip_{n:02d}.mp4"
         cmd=["yt-dlp",*cookie_args(cookies),"--download-sections",f"*{item['start']:.3f}-{item['end']:.3f}",

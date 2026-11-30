@@ -1,0 +1,80 @@
+name: Clip and upload streamer VOD Shorts
+on:
+  workflow_dispatch:
+    inputs:
+      vod_url:
+        description: YouTube or supported streamer VOD URL
+        required: true
+        type: string
+      cam_corner:
+        description: Facecam location or automatic detection
+        required: false
+        default: auto
+        type: choice
+        options: [auto, top-left, top-right, bottom-left, bottom-right]
+      watermark_text:
+        description: Optional watermark text
+        required: false
+        type: string
+      max_clips:
+        description: Number of Shorts to render (1-6)
+        required: false
+        default: "2"
+        type: choice
+        options: ["1", "2", "3", "4", "5", "6"]
+      privacy_status:
+        description: YouTube visibility
+        required: false
+        default: public
+        type: choice
+        options: [public, unlisted]
+permissions:
+  contents: read
+jobs:
+  clip-and-upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg and project
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install -e ".[dev]"
+      - name: Prepare optional yt-dlp cookies
+        env:
+          YOUTUBE_COOKIES_SECRET: ${{ secrets.YOUTUBE_COOKIES }}
+        run: |
+          if [ -n "$YOUTUBE_COOKIES_SECRET" ]; then
+            COOKIE_FILE="$RUNNER_TEMP/youtube-cookies.txt"
+            printf '%s' "$YOUTUBE_COOKIES_SECRET" > "$COOKIE_FILE"
+            chmod 600 "$COOKIE_FILE"
+            echo "YOUTUBE_COOKIE_FILE=$COOKIE_FILE" >> "$GITHUB_ENV"
+          fi
+      - name: Render and upload Shorts
+        env:
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          VOD_URL: ${{ inputs.vod_url }}
+          CAM_CORNER: ${{ inputs.cam_corner }}
+          WATERMARK_TEXT: ${{ inputs.watermark_text }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+          PRIVACY_STATUS: ${{ inputs.privacy_status }}
+        run: |
+          ARGS=(--url "$VOD_URL" --output exports --rules campaign_rules.example.json --cam-corner "$CAM_CORNER" --max-clips "$MAX_CLIPS" --privacy-status "$PRIVACY_STATUS")
+          if [ -n "$WATERMARK_TEXT" ]; then ARGS+=(--watermark-text "$WATERMARK_TEXT"); fi
+          if [ -n "$YOUTUBE_COOKIE_FILE" ]; then ARGS+=(--cookies "$YOUTUBE_COOKIE_FILE"); fi
+          python -m clipper.cli "${ARGS[@]}"
+      - name: Upload rendered exports artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: streamer-shorts-exports
+          path: exports/
+          if-no-files-found: warn
+          retention-days: 14
