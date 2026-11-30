@@ -17,7 +17,8 @@ def main():
     clips=extract(a.url,a.output,a.rules,a.cam_corner,a.cookies); metadata=[]
     for i,c in enumerate(clips,1):
         source=Path(c["file"]); ass=out/f"clip_{i:02d}.ass"; generate_ass_captions(source,ass)
-        target=out/f"clip_{i:02d}.mp4"
+        # Never ask FFmpeg to read and overwrite the same MP4 path.
+        target=out/f"clip_{i:02d}_rendered.mp4"
         png=rules.get("watermark_png") or None
         render_clip(source,target,a.cam_corner,watermark_text=rules.get("watermark_text",rules.get("creator_handle","")),
           watermark_png=png,watermark_opacity=rules.get("watermark_opacity",.82),watermark_position=rules.get("watermark_position","bottom-right"),ass_path=ass)
