@@ -1,10 +1,8 @@
 """Adaptive vertical rendering, facecam tracking, and seam captions."""
 from __future__ import annotations
-import os
-import subprocess
+import os, subprocess
 from pathlib import Path
 import cv2
-
 CORNERS=("top-left","bottom-left","top-right","bottom-right")
 
 def _sample_frames(video,samples=12):
@@ -20,10 +18,10 @@ def _sample_frames(video,samples=12):
     return frames
 
 def detect_cam_corner(video,samples=12):
-    """Rank persistent corner PIP structure and verify it contains a face."""
+    """Find the corner with the most temporally persistent PIP edges and a face."""
     frames=_sample_frames(video,samples); h,w=frames[0].shape[:2]
     cascade=cv2.CascadeClassifier(cv2.data.haarcascades+"haarcascade_frontalface_default.xml")
-    scores={c:0.0 for c in CORNERS}
+    edge_tracks={c:[] for c in CORNERS}; face_scores={c:0.0 for c in CORNERS}
     for frame in frames:
         gray=cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY); edges=cv2.Canny(gray,55,140)
         for corner in CORNERS:
@@ -31,9 +29,16 @@ def detect_cam_corner(video,samples=12):
             x1=int(w*.32) if corner.endswith("left") else w; y1=int(h*.32) if corner.startswith("top") else h
             roi=gray[y0:y1,x0:x1]; er=edges[y0:y1,x0:x1]
             if roi.size==0: continue
+            edge_tracks[corner].append((er>0).astype("float32"))
             boxes=cascade.detectMultiScale(roi,1.1,4,minSize=(max(20,w//24),max(20,h//24)))
             face_area=max((bw*bh for _,_,bw,bh in boxes),default=0)/(roi.shape[0]*roi.shape[1])
-            scores[corner]+=.45*float((er>0).mean())+.15*min(float(roi.std())/80,1)+.40*min(face_area*8,1)
+            face_scores[corner]+=min(face_area*8,1)
+    scores={}
+    for corner,masks in edge_tracks.items():
+        if not masks: scores[corner]=0; continue
+        persistence=float((sum(masks)/len(masks)>.35).mean())
+        density=float(sum(m.mean() for m in masks)/len(masks))
+        scores[corner]=.55*persistence+.15*density+.30*(face_scores[corner]/max(1,len(masks)))
     return max(scores,key=scores.get)
 
 def detect_scene_mode(video,samples=8):
@@ -43,8 +48,7 @@ def detect_scene_mode(video,samples=8):
     for frame in frames:
         gray=cv2.cvtColor(frame,cv2.COLOR_BGR2GRAY)
         boxes=cascade.detectMultiScale(gray,1.1,5,minSize=(max(40,w//8),max(40,h//8)))
-        if any((bw*bh)/(w*h)>=.055 and .25<=(x+bw/2)/w<=.75 and .18<=(y+bh/2)/h<=.82 for x,y,bw,bh in boxes):
-            hits+=1
+        if any((bw*bh)/(w*h)>=.055 and .25<=(x+bw/2)/w<=.75 and .18<=(y+bh/2)/h<=.82 for x,y,bw,bh in boxes): hits+=1
     return "just-chatting" if hits>=max(2,int(len(frames)*.5)) else "gameplay"
 
 def _ass_time(value):

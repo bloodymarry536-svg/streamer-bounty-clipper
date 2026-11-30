@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 import numpy as np
-from clipper.extractor import audio_energy_spikes,make_windows
+from clipper.extractor import audio_energy_spikes,make_windows,score_window
 from clipper.rules import filter_candidates
 
 def test_audio_spike_scoring():
@@ -15,6 +15,10 @@ def test_campaign_filtering():
 def test_sentence_window_duration():
     tokens=["That","was","absolutely","insane","right","there."]
     words=[SimpleNamespace(word=t,start=i*5.0,end=i*5.0+4.8) for i,t in enumerate(tokens)]
-    seg=SimpleNamespace(words=words)
-    found=make_windows([seg],[])
+    found=make_windows([SimpleNamespace(words=words)],[])
     assert found and 20<=found[0]["duration"]<=55
+
+def test_laughter_and_exclamation_boost():
+    plain=score_window("That was a play.",[])
+    hype=score_window("HAHA no way!!! that was insane!",[])
+    assert hype>plain
