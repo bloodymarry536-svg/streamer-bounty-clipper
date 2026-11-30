@@ -38,23 +38,31 @@ def _word_rows(segments):
                 if token: rows.append({"word":token,"start":float(w.start),"end":float(w.end)})
     return rows
 
+def score_window(text,spikes):
+    """Combine RMS peak strength with emphatic punctuation and laughter/hype lexicon."""
+    lower=text.lower()
+    peak=sum(float(s.get("strength",0)) for s in spikes)
+    laugh=len(re.findall(r"\b(?:haha+|hehe+|lmao|lol|laugh(?:ing|ed)?|scream(?:ing)?|rofl)\b",lower))
+    hype=len(re.findall(r"\b(?:insane|no way|crazy|lets go|let's go|bro|what|unbelievable|clutch|wow)\b",lower))
+    exclaim=min(text.count("!"),5)
+    return peak*1.25+laugh*3.0+hype*1.8+exclaim*1.2
+
 def make_windows(segments,spikes,duration_min=20,duration_max=55):
     words=_word_rows(segments); result=[]
     for i,first in enumerate(words):
         parts=[]
-        for j,last in enumerate(words[i:],start=i):
+        for last in words[i:]:
             duration=last["end"]-first["start"]
             if duration>duration_max: break
             parts.append(last["word"])
             if duration<duration_min or not re.search(r"[.!?][\"']?$",last["word"]): continue
             text=" ".join(parts)
-            hype=sum(s["strength"] for s in spikes if first["start"]<=s["time"]<=last["end"])
-            keywords=len(re.findall(r"\b(clip|no way|insane|wow|crazy|lets go|laugh|bro|what)\b",text.lower()))
-            result.append({"start":first["start"],"end":last["end"],"duration":duration,"text":text,"score":hype+1.8*keywords})
+            nearby=[s for s in spikes if first["start"]<=s["time"]<=last["end"]]
+            result.append({"start":first["start"],"end":last["end"],"duration":duration,"text":text,
+                           "score":score_window(text,nearby)})
     return result
 
 def rank_candidates(candidates):
-    """Use an optional LLM reranker; never make model availability a hard dependency."""
     key=os.getenv("GEMINI_API_KEY") or os.getenv("OPENROUTER_API_KEY")
     fallback=sorted(candidates,key=lambda c:c["score"],reverse=True)
     if not key or not candidates: return fallback
@@ -95,6 +103,5 @@ def extract(url,output="exports",rules_path="campaign_rules.json",cam_corner="au
         cmd=["yt-dlp",*cookie_args(cookies),"--download-sections",f"*{item['start']:.3f}-{item['end']:.3f}",
              "--force-keyframes-at-cuts","-f","bv*[height<=1080]+ba/b[height<=1080]",
              "--merge-output-format","mp4","-o",str(target),url]
-        run(cmd)
-        item["file"]=str(target)
+        run(cmd); item["file"]=str(target)
     return winners
