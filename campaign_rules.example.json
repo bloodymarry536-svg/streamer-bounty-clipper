@@ -2,6 +2,11 @@
   "required_keywords": [],
   "blocked_keywords": [],
   "min_score": 0,
-  "required_hashtags": ["#shorts"],
-  "creator_handle": ""
+  "required_hashtags": ["#shorts", "#streamer"],
+  "title_prefix": "",
+  "title_templates": ["{hook}{moment} 😳", "You WON'T Believe This: {moment} 🔥", "The Craziest Stream Moment: {moment}"],
+  "watermark_text": "@yourhandle",
+  "watermark_png": "",
+  "watermark_opacity": 0.82,
+  "watermark_position": "bottom-right"
 }

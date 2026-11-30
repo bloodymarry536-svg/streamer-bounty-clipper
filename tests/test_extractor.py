@@ -15,6 +15,5 @@ def test_campaign_filtering():
 def test_sentence_window_duration():
     tokens=["That","was","absolutely","insane","right","there."]
     words=[SimpleNamespace(word=t,start=i*5.0,end=i*5.0+4.8) for i,t in enumerate(tokens)]
-    seg=SimpleNamespace(words=words)
-    found=make_windows([seg],[])
+    found=make_windows([SimpleNamespace(words=words)],[])
     assert found and 20<=found[0]["duration"]<=55
