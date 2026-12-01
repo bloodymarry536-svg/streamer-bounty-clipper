@@ -34,12 +34,19 @@ jobs:
   clip-and-upload:
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    env:
+      WHISPER_MODEL: base
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
+      - name: Cache Whisper model files
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: ${{ runner.os }}-whisper-${{ env.WHISPER_MODEL }}
       - name: Install FFmpeg and project
         run: |
           sudo apt-get update
@@ -60,6 +67,7 @@ jobs:
           YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
           YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
           YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
           VOD_URL: ${{ inputs.vod_url }}
           CAM_CORNER: ${{ inputs.cam_corner }}
           WATERMARK_TEXT: ${{ inputs.watermark_text }}
