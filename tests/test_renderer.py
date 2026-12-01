@@ -1,5 +1,16 @@
 import pytest
+import cv2
 from clipper.renderer import build_filtergraph,write_ass_captions
+
+def test_opencv4_face_detection_api_available():
+    # The renderer's automatic facecam and scene detection depend on these APIs.
+    assert hasattr(cv2, "CascadeClassifier")
+    assert hasattr(cv2, "data")
+    assert hasattr(cv2.data, "haarcascades")
+    classifier = cv2.CascadeClassifier(
+        cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+    )
+    assert not classifier.empty()
 
 def test_410_610_graph_and_fps():
     g=build_filtergraph("top-right")
